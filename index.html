@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+    <title>Match Tracker Pro</title>
+    
+    <!-- Tailwind CSS (Estilos) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fuentes -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Teko:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Iconos -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Librerías para PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .font-sport { font-family: 'Teko', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        * { -webkit-tap-highlight-color: transparent; }
+    </style>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#16a34a',
+                        destructive: '#dc2626',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 min-h-screen pb-24 text-slate-900">
+
+    <!-- Encabezado -->
+    <header class="sticky top-0 z-10 bg-white/80 backdrop-blur-md border-b border-slate-200 p-4 shadow-sm">
+        <div class="max-w-md mx-auto flex items-center justify-between gap-4">
+            <div class="flex-1">
+                <input type="text" id="homeTeam" value="Home Team" 
+                    class="w-full text-right font-sport text-2xl font-bold h-12 bg-transparent border-b-2 border-transparent focus:border-primary outline-none transition-colors px-2 uppercase"
+                    placeholder="HOME">
+            </div>
+            <div class="text-slate-400 font-bold text-sm shrink-0 px-2 bg-slate-100 rounded-full py-1">VS</div>
+            <div class="flex-1">
+                <input type="text" id="awayTeam" value="Away Team" 
+                    class="w-full text-left font-sport text-2xl font-bold h-12 bg-transparent border-b-2 border-transparent focus:border-primary outline-none transition-colors px-2 uppercase"
+                    placeholder="AWAY">
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="max-w-md mx-auto p-4 space-y-6" id="app">
+        <!-- Las estadísticas se generan aquí con JavaScript -->
+    </main>
+
+    <!-- Botón Agregar -->
+    <div class="max-w-md mx-auto px-4 flex justify-center">
+        <button onclick="openAddModal()" class="flex items-center gap-2 px-6 py-3 rounded-full border-2 border-dashed border-slate-300 text-slate-600 font-medium hover:bg-slate-50 hover:border-primary hover:text-primary transition-all">
+            <i data-lucide="plus" class="w-5 h-5"></i>
+            Add Custom Stat
+        </button>
+    </div>
+
+    <!-- Barra Inferior -->
+    <div class="fixed bottom-0 left-0 right-0 p-4 bg-white/90 backdrop-blur-xl border-t border-slate-200 shadow-lg z-20">
+        <div class="max-w-md mx-auto grid grid-cols-2 gap-4">
+            <button onclick="confirmReset()" class="flex items-center justify-center gap-2 font-bold h-12 rounded-lg text-red-600 border border-red-200 hover:bg-red-50 transition-colors">
+                <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                Reset
+            </button>
+            <button onclick="generatePDF()" class="flex items-center justify-center gap-2 font-bold h-12 rounded-lg bg-primary text-white shadow-lg shadow-primary/30 hover:bg-green-700 transition-colors">
+                <i data-lucide="file-down" class="w-5 h-5"></i>
+                Summary
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal para Agregar -->
+    <div id="addModal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+            <h3 class="text-xl font-bold text-slate-900">Add New Statistic</h3>
+            <div>
+                <label class="block text-sm font-medium text-slate-600 mb-1">Statistic Name</label>
+                <input type="text" id="newStatName" class="w-full p-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none" placeholder="e.g. Offsides">
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button onclick="closeAddModal()" class="flex-1 py-2 font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+                <button onclick="addNewStat()" class="flex-1 py-2 font-bold bg-primary text-white rounded-lg hover:bg-green-700">Add</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuración Inicial
+        const DEFAULT_STATS = [
+            { id: 'goals', label: 'Score', iconType: 'goal', color: 'bg-emerald-500', home: 0, away: 0, showVisuals: true },
+            { id: 'corners', label: 'Corners', iconType: 'flag', color: 'bg-blue-500', home: 0, away: 0, showVisuals: true },
+            { id: 'yellow', label: 'Yellow Cards', iconType: 'card-yellow', color: 'bg-yellow-400', home: 0, away: 0, showVisuals: true },
+            { id: 'red', label: 'Red Cards', iconType: 'card-red', color: 'bg-red-500', home: 0, away: 0, showVisuals: true },
+            { id: 'penalties', label: 'Penalties', iconType: 'penalty', color: 'bg-emerald-500', home: 0, away: 0, showVisuals: true },
+        ];
+
+        let stats = JSON.parse(JSON.stringify(DEFAULT_STATS));
+
+        // Iniciar Aplicación
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            renderApp();
+            lucide.createIcons();
+
+            document.getElementById('homeTeam').addEventListener('input', saveData);
+            document.getElementById('awayTeam').addEventListener('input', saveData);
+        });
+
+        // Lógica de Datos
+        function loadData() {
+            const saved = localStorage.getItem('match_tracker_pure');
+            if (saved) {
+                const data = JSON.parse(saved);
+                document.getElementById('homeTeam').value = data.homeTeam || 'Home Team';
+                document.getElementById('awayTeam').value = data.awayTeam || 'Away Team';
+                if (data.stats) {
+                    // Combinar datos guardados con la configuración actual para mantener iconos
+                    stats = data.stats.map(s => {
+                        const def = DEFAULT_STATS.find(d => d.id === s.id);
+                        // Si existe en default, usamos la configuración visual de default pero los valores guardados
+                        return def ? { ...def, home: s.home, away: s.away } : s;
+                    });
+                    // Agregar estadísticas personalizadas que no estén en default
+                    const custom = data.stats.filter(s => !DEFAULT_STATS.find(d => d.id === s.id));
+                    stats = [...stats, ...custom];
+                }
+            }
+        }
+
+        function saveData() {
+            const data = {
+                homeTeam: document.getElementById('homeTeam').value,
+                awayTeam: document.getElementById('awayTeam').value,
+                stats: stats
+            };
+            localStorage.setItem('match_tracker_pure', JSON.stringify(data));
+        }
+
+        function updateStat(id, team, delta) {
+            const stat = stats.find(s => s.id === id);
+            if (stat) {
+                if (team === 'home') stat.home = Math.max(0, stat.home + delta);
+                else stat.away = Math.max(0, stat.away + delta);
+                saveData();
+                renderApp();
+            }
+        }
+
+        // Generar HTML de Iconos
+        function getIconHtml(type) {
+            switch(type) {
+                case 'goal': return '<span class="text-xl">⚽</span>';
+                case 'flag': return '<i data-lucide="flag" class="w-5 h-5 text-blue-600 fill-blue-600/20"></i>';
+                case 'card-yellow': return '<div class="w-4 h-6 bg-yellow-400 rounded-sm border border-yellow-600 shadow-sm -rotate-6"></div>';
+                case 'card-red': return '<div class="w-4 h-6 bg-red-500 rounded-sm border border-red-700 shadow-sm rotate-6"></div>';
+                case 'penalty': return '<span class="text-lg grayscale opacity-70">⚽</span>';
+                default: return '<span class="text-xl">📊</span>';
+            }
+        }
+
+        function getVisualIconHtml(type) {
+            switch(type) {
+                case 'goal': return '⚽';
+                case 'flag': return '⚑';
+                case 'card-yellow': return '🟨';
+                case 'card-red': return '🟥';
+                case 'penalty': return '⚽';
+                default: return '•';
+            }
+        }
+
+        // Renderizar Interfaz
+        function renderApp() {
+            const container = document.getElementById('app');
+            container.innerHTML = '';
+
+            stats.forEach(stat => {
+                const row = document.createElement('div');
+                row.className = 'bg-white rounded-2xl p-4 shadow-sm border border-slate-100';
+                
+                let homeVisuals = '';
+                let awayVisuals = '';
+
+                if (stat.showVisuals) {
+                    const iconChar = getVisualIconHtml(stat.iconType);
+                    const visualClass = stat.iconType.includes('card') ? 'text-base' : 'text-xs';
+                    
+                    homeVisuals = `<div class="flex flex-wrap justify-end gap-1 mt-2 min-h-[1.5rem]">`;
+                    for(let i=0; i < Math.min(stat.home, 15); i++) {
+                        homeVisuals += `<span class="animate-in fade-in zoom-in duration-300 ${visualClass}">${iconChar}</span>`;
+                    }
+                    if(stat.home > 15) homeVisuals += `<span class="text-xs text-slate-400 font-bold">+${stat.home - 15}</span>`;
+                    homeVisuals += `</div>`;
+
+                    awayVisuals = `<div class="flex flex-wrap justify-start gap-1 mt-2 min-h-[1.5rem]">`;
+                    for(let i=0; i < Math.min(stat.away, 15); i++) {
+                        awayVisuals += `<span class="animate-in fade-in zoom-in duration-300 ${visualClass}">${iconChar}</span>`;
+                    }
+                    if(stat.away > 15) awayVisuals += `<span class="text-xs text-slate-400 font-bold">+${stat.away - 15}</span>`;
+                    awayVisuals += `</div>`;
+                }
+
+                row.innerHTML = `
+                    <div class="grid grid-cols-[1fr_auto_1fr] gap-4 items-center">
+                        <!-- Home -->
+                        <div class="flex flex-col items-center">
+                            <button 
+                                onclick="updateStat('${stat.id}', 'home', 1)" 
+                                oncontextmenu="event.preventDefault(); updateStat('${stat.id}', 'home', -1)"
+                                class="w-16 h-16 rounded-2xl border-2 border-slate-100 flex flex-col items-center justify-center gap-1 hover:bg-slate-50 hover:border-slate-200 active:scale-95 transition-all shadow-sm touch-manipulation">
+                                <div class="text-slate-700">${getIconHtml(stat.iconType)}</div>
+                                <span class="font-sport text-2xl font-bold leading-none text-slate-900">${stat.home}</span>
+                            </button>
+                        </div>
+
+                        <!-- Label -->
+                        <div class="text-center w-24">
+                            <span class="text-xs font-bold uppercase tracking-widest text-slate-400">${stat.label}</span>
+                        </div>
+
+                        <!-- Away -->
+                        <div class="flex flex-col items-center">
+                            <button 
+                                onclick="updateStat('${stat.id}', 'away', 1)" 
+                                oncontextmenu="event.preventDefault(); updateStat('${stat.id}', 'away', -1)"
+                                class="w-16 h-16 rounded-2xl border-2 border-slate-100 flex flex-col items-center justify-center gap-1 hover:bg-slate-50 hover:border-slate-200 active:scale-95 transition-all shadow-sm touch-manipulation">
+                                <div class="text-slate-700">${getIconHtml(stat.iconType)}</div>
+                                <span class="font-sport text-2xl font-bold leading-none text-slate-900">${stat.away}</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-8 px-1">
+                        ${homeVisuals}
+                        ${awayVisuals}
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+            
+            lucide.createIcons();
+        }
+
+        // Funciones de Botones
+        function openAddModal() {
+            document.getElementById('addModal').classList.remove('hidden');
+            document.getElementById('addModal').classList.add('flex');
+            document.getElementById('newStatName').focus();
+        }
+
+        function closeAddModal() {
+            document.getElementById('addModal').classList.add('hidden');
+            document.getElementById('addModal').classList.remove('flex');
+        }
+
+        function addNewStat() {
+            const name = document.getElementById('newStatName').value.trim();
+            if (!name) return;
+
+            stats.push({
+                id: 'custom-' + Date.now(),
+                label: name,
+                iconType: 'custom',
+                color: 'bg-purple-500',
+                home: 0,
+                away: 0,
+                showVisuals: false
+            });
+            
+            document.getElementById('newStatName').value = '';
+            saveData();
+            renderApp();
+            closeAddModal();
+        }
+
+        function confirmReset() {
+            if(confirm('Are you sure you want to reset all match data?')) {
+                stats.forEach(s => { s.home = 0; s.away = 0; });
+                saveData();
+                renderApp();
+            }
+        }
+
+        function generatePDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const home = document.getElementById('homeTeam').value;
+            const away = document.getElementById('awayTeam').value;
+
+            doc.setFontSize(22);
+            doc.setTextColor(40, 40, 40);
+            doc.text("Match Summary", 105, 20, { align: "center" });
+            
+            doc.setFontSize(16);
+            doc.text(`${home} vs ${away}`, 105, 30, { align: "center" });
+
+            const goals = stats.find(s => s.id === 'goals');
+            if (goals) {
+                doc.setFontSize(24);
+                doc.setFont("helvetica", "bold");
+                doc.text(`${goals.home} - ${goals.away}`, 105, 45, { align: "center" });
+            }
+
+            const tableBody = stats.map(s => [s.home, s.label, s.away]);
+            
+            doc.autoTable({
+                startY: 55,
+                head: [[home, "Statistic", away]],
+                body: tableBody,
+                theme: 'grid',
+                headStyles: { fillColor: [22, 163, 74], halign: 'center' },
+                columnStyles: {
+                    0: { halign: 'center', fontStyle: 'bold' },
+                    1: { halign: 'center' },
+                    2: { halign: 'center', fontStyle: 'bold' }
+                }
+            });
+
+            doc.text("Generated by Match Tracker Pro", 105, 280, { align: "center" });
+            doc.save('match-summary.pdf');
+        }
+    </script>
+</body>
+</html>
